@@ -1,0 +1,41 @@
+name: Build mod
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download ASM
+        run: |
+          mkdir -p asm
+          base=https://repo1.maven.org/maven2/org/ow2/asm
+          curl -fsSL -o asm/asm-9.7.jar $base/asm/9.7/asm-9.7.jar
+          curl -fsSL -o asm/asm-tree-9.7.jar $base/asm-tree/9.7/asm-tree-9.7.jar
+
+      - name: Build
+        run: |
+          for z in *src*.zip; do if [ -f "$z" ]; then unzip -oq "$z"; fi; done
+          script=$(find . -name build.sh | head -n 1)
+          jar=$(find . -name 'narko-visuals-4.7.0.jar' | head -n 1)
+          if [ -z "$script" ] || [ -z "$jar" ]; then
+            echo "Не найден build.sh или narko-visuals-4.7.0.jar. Файлы в репозитории:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+          ASM_DIR="$PWD/asm" bash "$script" "$jar"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narko-visuals
+          path: '**/out/narko-visuals-4.8.1.jar'
+          if-no-files-found: error
